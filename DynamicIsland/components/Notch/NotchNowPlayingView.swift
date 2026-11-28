@@ -69,6 +69,9 @@ struct NotchNowPlayingView: View {
                 .frame(width: NowPlayingMixerLayout.columnWidth)
         }
         .frame(maxHeight: .infinity)
+        // The notch is black whatever the system appearance; the shared row
+        // uses semantic colours, which would turn black-on-black in light mode.
+        .environment(\.colorScheme, .dark)
     }
 }
 
@@ -128,7 +131,7 @@ private struct NowPlayingMixerColumn: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .onAppear(perform: startTracking)
         .onDisappear(perform: stopTracking)
-        .onChange(of: rows.map(\.id)) { _, identifiers in
+        .onChange(of: rows.map(\.id), initial: true) { _, identifiers in
             shownIdentifiers.formUnion(identifiers)
         }
     }

@@ -33,9 +33,10 @@ private let outputActivityLog = OSLog(subsystem: "com.atoll.dynamicisland", cate
 ///   on macOS 27); IsRunning fires when output starts and stops.
 ///
 /// Limits, both from what CoreAudio reports:
-/// - A process already running audio input (a call, dictation) that starts
-///   output does not change IsRunning, so that start goes unseen until the
-///   next change.
+/// - While a process also runs audio input (a call, dictation), starting or
+///   stopping output does not change IsRunning, so that change goes unseen
+///   until the next one. A stop missed this way keeps the music paused until
+///   the input stops too.
 /// - Chromium keeps its output running about ten seconds after a page goes
 ///   quiet, so a Chromium browser reads as sounding that much longer.
 ///   Firefox-based browsers stop with the audio.

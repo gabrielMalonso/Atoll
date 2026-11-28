@@ -59,6 +59,14 @@ enum MediaAutoPause {
         return suggestedTriggerBundleIdentifiers.filter(isInstalled)
     }
 
+    /// Whether the player moved to another track, by title. A blank title is
+    /// the player between updates, not a track. The artist is left out:
+    /// Spotify fills it in after the track starts.
+    static func isNewTrack(title: String, previousTitle: String?) -> Bool {
+        guard !title.isEmpty, let previousTitle else { return false }
+        return title != previousTitle
+    }
+
     /// Which trigger an audio process belongs to, if any.
     ///
     /// CoreAudio reports helpers under their own bundle IDs

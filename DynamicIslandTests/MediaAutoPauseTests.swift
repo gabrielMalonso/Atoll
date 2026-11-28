@@ -280,6 +280,13 @@ final class MediaAutoPauseTests: XCTestCase {
         )
     }
 
+    func testOnlyATitleChangeIsANewTrack() {
+        XCTAssertTrue(MediaAutoPause.isNewTrack(title: "Next Song", previousTitle: "Song"))
+        XCTAssertFalse(MediaAutoPause.isNewTrack(title: "Song", previousTitle: "Song"))
+        XCTAssertFalse(MediaAutoPause.isNewTrack(title: "", previousTitle: "Song"))
+        XCTAssertFalse(MediaAutoPause.isNewTrack(title: "Song", previousTitle: nil))
+    }
+
     func testUneditedListSuggestsInstalledWhatsAppOnly() {
         XCTAssertEqual(
             MediaAutoPause.effectiveTriggers(stored: nil, isInstalled: { $0 == "net.whatsapp.WhatsApp" }),

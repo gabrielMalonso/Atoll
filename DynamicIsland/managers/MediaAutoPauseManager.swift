@@ -50,7 +50,7 @@ final class MediaAutoPauseManager: ObservableObject {
     /// What the current watch was started for; a change of target drops any
     /// hold, since the music it paused is no longer the one in charge.
     private var watchedTarget: String?
-    private var lastTrackKey: String?
+    private var lastTrackTitle: String?
 
     init(
         music: MusicManager = .shared,
@@ -89,11 +89,11 @@ final class MediaAutoPauseManager: ObservableObject {
             .sink { [weak self] playing in MainActor.assumeIsolated { self?.musicPlaybackChanged(playing) } }
             .store(in: &cancellables)
 
-        Publishers.CombineLatest(music.$songTitle, music.$artistName)
+        // The title alone: Spotify fills in the artist after the track
+        // starts, which is not a track change.
+        music.$songTitle
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] title, artist in
-                MainActor.assumeIsolated { self?.trackChanged(title: title, artist: artist) }
-            }
+            .sink { [weak self] title in MainActor.assumeIsolated { self?.trackChanged(title: title) } }
             .store(in: &cancellables)
 
         music.userPlaybackCommands
@@ -108,7 +108,11 @@ final class MediaAutoPauseManager: ObservableObject {
 
     private func musicPlaybackChanged(_ playing: Bool) {
         if monitor.isRunning {
+            let wasHolding = machine.isHolding
             apply(machine.musicPlaybackChanged(playing, at: clock()))
+            if wasHolding && !machine.isHolding {
+                os_log(.info, log: autoPauseLog, "Music played during the hold; no automatic resume")
+            }
         }
         reconcile()
     }
@@ -118,11 +122,9 @@ final class MediaAutoPauseManager: ObservableObject {
         reconcile()
     }
 
-    private func trackChanged(title: String, artist: String) {
-        let key = "\(title)\u{1F}\(artist)"
-        defer { if !title.isEmpty { lastTrackKey = key } }
-        // A blank title is the player between updates, not a new track.
-        guard !title.isEmpty, let lastTrackKey, key != lastTrackKey else { return }
+    private func trackChanged(title: String) {
+        defer { if !title.isEmpty { lastTrackTitle = title } }
+        guard MediaAutoPause.isNewTrack(title: title, previousTitle: lastTrackTitle) else { return }
         userIntervened()
     }
 

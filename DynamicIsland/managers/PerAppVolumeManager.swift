@@ -117,6 +117,9 @@ final class PerAppVolumeManager: ObservableObject {
     /// anyway; dropping them here is what lets the published set say so
     /// before anything reads it.
     func prepareForTermination() {
+        // A relaunch opens the new instance before this one quits; once it
+        // has taken the keys over, clearing them here would erase its taps.
+        activeTapsPublisher.isTerminating = true
         tearDownAllTaps()
         publishActiveTaps()
         activeTapsPublisher.defaults.synchronize()
@@ -683,6 +686,9 @@ struct PerAppVolumeActiveTapsPublisher {
     /// Nil until the first write, so the first publish always lands -- that
     /// is what clears a previous run's entries at launch.
     private(set) var lastPublished: [String: [Int]]?
+    /// Set while quitting: from then on, write only if no other instance
+    /// has since claimed the keys.
+    var isTerminating = false
 
     init(defaults: UserDefaults, ownerPID: Int) {
         self.defaults = defaults
@@ -692,6 +698,10 @@ struct PerAppVolumeActiveTapsPublisher {
     @discardableResult
     mutating func publish(_ payload: [String: [Int]]) -> Bool {
         guard payload != lastPublished else { return false }
+        if isTerminating,
+           let owner = defaults.object(forKey: Self.ownerPIDKey) as? Int, owner != ownerPID {
+            return false
+        }
         defaults.set(payload, forKey: Self.tapsKey)
         defaults.set(ownerPID, forKey: Self.ownerPIDKey)
         lastPublished = payload

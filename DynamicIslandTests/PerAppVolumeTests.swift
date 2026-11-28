@@ -340,6 +340,35 @@ final class PerAppVolumeTests: XCTestCase {
         XCTAssertEqual(readTaps(defaults), [:])
     }
 
+    func testAQuittingInstanceLeavesTheKeysToItsReplacement() throws {
+        let suite = "PerAppVolumeTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        var outgoing = PerAppVolumeActiveTapsPublisher(defaults: defaults, ownerPID: 100)
+        outgoing.publish(["com.a": [1]])
+
+        // A relaunch: the new instance starts and publishes before the old one quits.
+        var replacement = PerAppVolumeActiveTapsPublisher(defaults: defaults, ownerPID: 200)
+        replacement.publish(["com.a": [1]])
+
+        outgoing.isTerminating = true
+        XCTAssertFalse(outgoing.publish([:]))
+        XCTAssertEqual(readTaps(defaults), ["com.a": [1]])
+        XCTAssertEqual(defaults.integer(forKey: PerAppVolumeActiveTapsPublisher.ownerPIDKey), 200)
+
+        // A quitting instance that still owns the keys clears them.
+        replacement.isTerminating = true
+        XCTAssertTrue(replacement.publish([:]))
+        XCTAssertEqual(readTaps(defaults), [:])
+    }
+
+    func testRuntimeTapKeysStayOutOfSettingsBackups() {
+        XCTAssertFalse(SettingsPorter.isPortable(PerAppVolumeActiveTapsPublisher.tapsKey))
+        XCTAssertFalse(SettingsPorter.isPortable(PerAppVolumeActiveTapsPublisher.ownerPIDKey))
+        XCTAssertTrue(SettingsPorter.isPortable("perAppVolumeHiddenApps"))
+    }
+
     /// Reads the key the way another process would: a plain property-list
     /// dictionary of string to array of numbers.
     private func readTaps(_ defaults: UserDefaults) -> [String: [Int]]? {

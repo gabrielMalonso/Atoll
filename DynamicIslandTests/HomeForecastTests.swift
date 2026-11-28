@@ -157,4 +157,17 @@ final class HomeForecastTests: XCTestCase {
         XCTAssertEqual(forecast.upcomingHours(from: date(28, 23, 30), count: 3).map(\.start), [date(28, 21), date(29, 0), date(29, 3)])
         XCTAssertEqual(forecast.upcomingHours(from: date(29, 6), count: 3), [])
     }
+
+    // MARK: - Today's range
+
+    func testRangePositionPlacesNowBetweenTheLowAndHigh() {
+        XCTAssertEqual(HomeWeather.rangePosition(current: 24.5, low: 22, high: 27), 0.5)
+        // Outside the day's range: the dot stays on the bar.
+        XCTAssertEqual(HomeWeather.rangePosition(current: 29, low: 22, high: 27), 1)
+        XCTAssertEqual(HomeWeather.rangePosition(current: 20, low: 22, high: 27), 0)
+        // A flat day sits in the middle; a missing end hides the bar.
+        XCTAssertEqual(HomeWeather.rangePosition(current: 22, low: 22, high: 22), 0.5)
+        XCTAssertNil(HomeWeather.rangePosition(current: 22, low: nil, high: 27))
+        XCTAssertNil(HomeWeather.rangePosition(current: 22, low: 27, high: 22))
+    }
 }

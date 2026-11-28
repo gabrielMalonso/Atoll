@@ -321,6 +321,9 @@ final class LockScreenWeatherManager: ObservableObject {
             locationName: locationName,
             high: temperature?.displayMaximum.map { "\($0)°" },
             low: temperature?.displayMinimum.map { "\($0)°" },
+            rangePosition: temperature.flatMap {
+                HomeWeather.rangePosition(current: $0.current, low: $0.minimum, high: $0.maximum)
+            },
             fetchedAt: lastFetchDate ?? Date()
         )
         if homeWeather != weather {
@@ -673,6 +676,14 @@ final class LockScreenWeatherManager: ObservableObject {
 /// The weather the Home tab draws: now, the place, and today's range, in the
 /// lock screen widget's temperature unit.
 struct HomeWeather: Equatable {
+    /// Now between today's low and high, 0 to 1: outside the range clamps to
+    /// its end, a flat day sits in the middle, and a missing end gives nil.
+    static func rangePosition(current: Double, low: Double?, high: Double?) -> Double? {
+        guard let low, let high, high >= low else { return nil }
+        guard high > low else { return 0.5 }
+        return min(max((current - low) / (high - low), 0), 1)
+    }
+
     let symbolName: String
     /// "22°"
     let temperature: String
@@ -681,6 +692,9 @@ struct HomeWeather: Equatable {
     /// "28°"
     let high: String?
     let low: String?
+    /// Where now falls between today's low (0) and high (1), for the dot on
+    /// the range bar.
+    let rangePosition: Double?
     /// When the provider was asked, so the forecast's "Now" can tell whether
     /// this is still the current slot's weather.
     let fetchedAt: Date

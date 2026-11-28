@@ -115,11 +115,9 @@ private enum HomeDateFormat {
 
 /// Home's first column: the day at the top and the weather at its foot,
 /// level with the foot of the other columns. The year's progress sits at the
-/// third column's foot; it comes back here, under the weather, only while the
-/// mirror takes that column's place.
+/// third column's foot.
 struct HomeDayColumn: View {
     let date: Date
-    var showsYearProgress = false
     @ObservedObject private var weatherManager = LockScreenWeatherManager.shared
 
     var body: some View {
@@ -141,15 +139,9 @@ struct HomeDayColumn: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
 
-            if showsYearProgress {
-                weather
-                    .padding(.top, 8)
-                Spacer(minLength: 4)
-                HomeYearProgressView(progress: HomeYearProgress(for: date, calendar: calendar))
-            } else {
-                Spacer(minLength: 8)
-                weather
-            }
+            Spacer(minLength: 8)
+
+            weather
         }
         .frame(width: HomeLayout.dayColumnWidth, alignment: .leading)
         .frame(maxHeight: .infinity, alignment: .top)
@@ -220,8 +212,8 @@ struct HomeDayColumn: View {
     }
 }
 
-/// "2026" and "91% · day 332", with a thin bar under them. At the foot of
-/// Home's third column, or of the first while the mirror holds the third.
+/// "2026" and "91% · day 332", with a thin bar under them, at the foot of
+/// Home's third column.
 struct HomeYearProgressView: View {
     let progress: HomeYearProgress
 

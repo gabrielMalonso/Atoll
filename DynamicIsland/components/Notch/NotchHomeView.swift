@@ -988,13 +988,12 @@ struct NotchHomeView: View {
                 }
             } else {
                 // Normal mode: the date and weather, the month, and the next
-                // hours over the year's progress (or the mirror, when on, with
-                // the year's progress back under the weather). The music
+                // hours over the year's progress (or the mirror, when on). The music
                 // player has its own tab (NotchNowPlayingView). The
                 // 3-day/week/month agenda, StandaloneCalendarView, is no
                 // longer drawn here.
                 HStack(alignment: .top, spacing: HomeLayout.columnSpacing) {
-                    HomeDayColumn(date: dayClock.today, showsYearProgress: mirrorIsVisible)
+                    HomeDayColumn(date: dayClock.today)
 
                     if showCalendar {
                         homeColumnSeparator

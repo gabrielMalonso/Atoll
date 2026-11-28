@@ -335,6 +335,8 @@ final class YouTubeMusicController: MediaControllerProtocol {
     private func handleWebSocketDisconnect(closeCode: URLSessionWebSocketTask.CloseCode?, closeReason: Data?) async {
         // Check if this was an auth failure (close code 1008)
         let wasAuthFailure = closeCode?.rawValue == 1008
+        // Not ready again until a poll or the reconnect gets through.
+        noteServerResponse(false)
         
         webSocketClient = nil
         await startPeriodicUpdates() // Fallback to polling

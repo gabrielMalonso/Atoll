@@ -223,7 +223,8 @@ final class MediaKeyInterceptor {
             if playbackHandler != nil {
                 ensureTap()
             } else {
-                playbackRouter = PinnedPlaybackKeyRouter()
+                // The router keeps any key still down, so its key-up is
+                // swallowed like its key-down while the tap stays up.
                 releaseTapIfUnused()
             }
         }

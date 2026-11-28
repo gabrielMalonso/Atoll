@@ -822,14 +822,12 @@ class MusicManager: ObservableObject {
                       let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
                       app.bundleIdentifier == Self.pearDesktopBundleID else { return }
 
-                // Pinned: stay put. Pinned to YouTube Music, its controller
-                // picks the launch up on its own.
-                guard self.pinnedSource == nil else {
-                    self.isPearDesktopAutoSwitched = true
-                    return
-                }
-                print("[MusicManager] Pear Desktop launched, auto-switching to YouTubeMusicController")
                 self.isPearDesktopAutoSwitched = true
+                // Pinned to another app: stay put. Pinned to YouTube Music, a
+                // fresh controller all the same: the one kept through the quit
+                // stopped watching for launches when the app terminated.
+                if let pinned = self.pinnedSource, pinned != .youtubeMusic { return }
+                print("[MusicManager] Pear Desktop launched, auto-switching to YouTubeMusicController")
                 if let controller = self.createController(for: .youtubeMusic) {
                     self.setActiveController(controller)
                 }

@@ -70,12 +70,10 @@ let nowPlayingWithMixerContentMinimumWidth: CGFloat = nowPlayingContentMinimumWi
 
 /// The Home tab's row: the date and weather, the month, and a third column.
 ///
-/// Every column has a fixed width and the row takes the standard open height,
-/// so Home never asks the notch to grow either way. The widths are chosen so
-/// the third column keeps ``thirdColumnMinimumWidth`` on the narrowest open
-/// notch; until that column is filled, the room is left empty (or holds the
-/// mirror) rather than handed to the first two, so they keep their size when
-/// it arrives.
+/// The first two columns have a fixed width and the row takes the standard
+/// open height, so Home never asks the notch to grow either way. The widths
+/// are chosen so the third column (the next hours and the sun, or the mirror)
+/// keeps ``thirdColumnMinimumWidth`` on the narrowest open notch.
 enum HomeLayout {
     static let dayColumnWidth: CGFloat = 160
     static let monthColumnWidth: CGFloat = 160
@@ -84,6 +82,8 @@ enum HomeLayout {
     static let separatorWidth: CGFloat = 1
     /// Room the third column (hourly forecast and the sun) needs.
     static let thirdColumnMinimumWidth: CGFloat = 230
+    /// Widest the forecast spreads on a wider notch, or without the month.
+    static let thirdColumnMaximumWidth: CGFloat = 280
 
     /// Width the date and month columns take with their separators, up to
     /// where the third column starts.

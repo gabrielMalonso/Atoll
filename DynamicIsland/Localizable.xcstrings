@@ -94789,6 +94789,83 @@
           }
         }
       }
+    },
+    "Next hours" : {
+      "comment" : "Home tab, title of the hourly forecast column, shown in capitals.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Próximas horas"
+          }
+        }
+      }
+    },
+    "Now" : {
+      "comment" : "Home tab, hourly forecast: the first slot, the weather now.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agora"
+          }
+        }
+      }
+    },
+    "No forecast" : {
+      "comment" : "Home tab, hourly forecast: shown when there is no location, no network or no hourly forecast from the provider.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem previsão"
+          }
+        }
+      }
+    },
+    "Daylight" : {
+      "comment" : "Home tab, under the sunrise and sunset: label of the bar showing how much of the day has gone.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luz do dia"
+          }
+        }
+      }
+    },
+    "Night" : {
+      "comment" : "Home tab, under the sunrise and sunset: label of the bar showing how much of the night has gone.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noite"
+          }
+        }
+      }
+    },
+    "%@ remaining" : {
+      "comment" : "Home tab, beside the daylight bar: daylight left today, as in “4h 08min remaining”.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ restantes"
+          }
+        }
+      }
+    },
+    "Sunrise in %@" : {
+      "comment" : "Home tab, beside the night bar: time until the sun rises, as in “Sunrise in 6h 10min”.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nascer em %@"
+          }
+        }
+      }
     }
   },
   "version" : "1.2"

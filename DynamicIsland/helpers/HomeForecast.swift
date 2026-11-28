@@ -32,18 +32,14 @@ struct HomeForecastHour: Equatable {
     var temperatureText: String { "\(Int(temperature.rounded()))°" }
 }
 
-/// The hourly forecast and the sun times that came with Home's weather, in
-/// the same fetch and the same cache. Everything is an absolute date, so the
-/// view picks what is still ahead from the cache as the clock moves, without
-/// fetching again.
+/// The hourly forecast that came with Home's weather, in the same fetch and
+/// the same cache. The slots are absolute dates, so the view picks what is
+/// still ahead from the cache as the clock moves, without fetching again.
 struct HomeForecast: Equatable {
     /// Sorted by start.
     let hours: [HomeForecastHour]
     /// How long each slot lasts: an hour on Open-Meteo, three on wttr.in.
     let slotLength: TimeInterval
-    /// Sorted. One per forecast day, where the sun rises at all.
-    let sunrises: [Date]
-    let sunsets: [Date]
 
     /// Rain chance at or under this is left out, as it is on the mockup.
     static let precipitationChanceThreshold = 20
@@ -57,84 +53,6 @@ struct HomeForecast: Equatable {
         else { return [] }
         return Array(hours[index...].prefix(count))
     }
-
-    /// Where `now` falls between the sun's rises and sets, or nil when the
-    /// cache does not reach the next one.
-    func daylight(at now: Date) -> HomeDaylight? {
-        // Each sunrise with the sunset that ends its day.
-        let days: [(sunrise: Date, sunset: Date)] = sunrises.compactMap { sunrise in
-            guard let sunset = sunsets.first(where: { $0 > sunrise }),
-                  sunset.timeIntervalSince(sunrise) < Self.day
-            else { return nil }
-            return (sunrise, sunset)
-        }
-        if let today = days.first(where: { $0.sunrise <= now && now < $0.sunset }) {
-            return HomeDaylight(
-                phase: .day,
-                start: today.sunrise,
-                end: today.sunset,
-                sunrise: today.sunrise,
-                sunset: today.sunset
-            )
-        }
-
-        guard let nextSunrise = sunrises.first(where: { $0 > now }) else { return nil }
-        // After midnight the cache may not hold last night's sunset; the one
-        // a day later is within a few minutes of it.
-        let lastSunset = sunsets.last(where: { $0 <= now })
-            ?? sunsets.first.map { $0.addingTimeInterval(-Self.day) }
-        guard let lastSunset, lastSunset <= now,
-              nextSunrise.timeIntervalSince(lastSunset) < Self.day
-        else { return nil }
-        return HomeDaylight(
-            phase: .night,
-            start: lastSunset,
-            end: nextSunrise,
-            sunrise: nextSunrise,
-            sunset: days.first(where: { $0.sunrise == nextSunrise })?.sunset
-        )
-    }
-
-    private static let day: TimeInterval = 24 * 60 * 60
-}
-
-/// The day or the night `now` is in, for Home's sun row and its bar.
-struct HomeDaylight: Equatable {
-    enum Phase: Equatable {
-        case day
-        case night
-    }
-
-    let phase: Phase
-    /// The sunrise and sunset around a day; the sunset and next sunrise
-    /// around a night.
-    let start: Date
-    let end: Date
-    /// The times the sun row shows: today's by day, the coming day's at night.
-    let sunrise: Date
-    let sunset: Date?
-
-    /// How far through the phase `now` is, 0 to 1.
-    func fraction(at now: Date) -> Double {
-        let length = end.timeIntervalSince(start)
-        guard length > 0 else { return 0 }
-        return min(max(now.timeIntervalSince(start) / length, 0), 1)
-    }
-
-    /// Time until the phase ends, never negative.
-    func remaining(at now: Date) -> TimeInterval {
-        max(end.timeIntervalSince(now), 0)
-    }
-
-    /// "4h 08min", or "35min" under an hour. The minutes are rounded up, so
-    /// the last minute shows "1min" rather than nothing.
-    static func durationText(_ interval: TimeInterval) -> String {
-        let minutes = Int((max(interval, 0) / 60).rounded(.up))
-        let hours = minutes / 60
-        let rest = minutes % 60
-        guard hours > 0 else { return "\(rest)min" }
-        return "\(hours)h " + String(format: "%02dmin", rest)
-    }
 }
 
 // MARK: - Parsing
@@ -145,9 +63,9 @@ enum HomeForecastParser {
     /// What Home asks Open-Meteo for, beside the current weather.
     static let openMeteoHourlyFields = "temperature_2m,precipitation_probability,weather_code,is_day"
 
-    /// Open-Meteo's `hourly` block and the `daily` sunrises and sunsets. Its
-    /// times are local to the place (`timezone=auto`), and the response names
-    /// that zone. Nil when it carries no hourly block.
+    /// Open-Meteo's `hourly` block. Its times are local to the place
+    /// (`timezone=auto`), and the response names that zone. Nil when it
+    /// carries no hourly block.
     static func openMeteo(_ data: Data) -> HomeForecast? {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
@@ -176,17 +94,12 @@ enum HomeForecastParser {
             ))
         }
 
-        return HomeForecast(
-            hours: hours.sorted { $0.start < $1.start },
-            slotLength: 60 * 60,
-            sunrises: (response.daily?.sunrise ?? []).compactMap(parse).sorted(),
-            sunsets: (response.daily?.sunset ?? []).compactMap(parse).sorted()
-        )
+        return HomeForecast(hours: hours.sorted { $0.start < $1.start }, slotLength: 60 * 60)
     }
 
-    /// wttr.in's `weather` days: eight three-hour slots each, and the day's
-    /// sunrise and sunset. Its times are local to the place but the response
-    /// names no zone, so they are read in `timeZone` (the Mac's, which is the
+    /// wttr.in's `weather` days: eight three-hour slots each, with the day's
+    /// sunrise and sunset to tell day icons from night ones. Its times are
+    /// local to the place but the response names no zone, so they are read in `timeZone` (the Mac's, which is the
     /// place's unless a custom location sits in another zone). Nil when no
     /// day has slots.
     static func wttr(_ data: Data, usesMetric: Bool, timeZone: TimeZone = .current) -> HomeForecast? {
@@ -195,16 +108,12 @@ enum HomeForecastParser {
         let parseSunTime = localTimeParser(format: "yyyy-MM-dd hh:mm a", timeZone: timeZone)
 
         var hours: [HomeForecastHour] = []
-        var sunrises: [Date] = []
-        var sunsets: [Date] = []
         for day in response.weather ?? [] {
             guard let midnight = parseDay(day.date) else { continue }
-            // "No sunrise" and "No sunset" near the poles fail to parse and
-            // are left out.
+            // "No sunrise" and "No sunset" near the poles fail to parse; the
+            // slots then keep their day icons.
             let sunrise = day.astronomy?.first?.sunrise.flatMap { parseSunTime("\(day.date) \($0)") }
             let sunset = day.astronomy?.first?.sunset.flatMap { parseSunTime("\(day.date) \($0)") }
-            if let sunrise { sunrises.append(sunrise) }
-            if let sunset { sunsets.append(sunset) }
 
             for slot in day.hourly ?? [] {
                 // "0", "300" ... "2100": hours and minutes, as HMM.
@@ -231,12 +140,7 @@ enum HomeForecastParser {
         }
         guard !hours.isEmpty else { return nil }
 
-        return HomeForecast(
-            hours: hours.sorted { $0.start < $1.start },
-            slotLength: 3 * 60 * 60,
-            sunrises: sunrises.sorted(),
-            sunsets: sunsets.sorted()
-        )
+        return HomeForecast(hours: hours.sorted { $0.start < $1.start }, slotLength: 3 * 60 * 60)
     }
 
     private static func localTimeParser(format: String, timeZone: TimeZone) -> (String) -> Date? {
@@ -258,13 +162,7 @@ private struct OpenMeteoForecastBlocks: Decodable {
         let isDay: [Int?]?
     }
 
-    struct Daily: Decodable {
-        let sunrise: [String]?
-        let sunset: [String]?
-    }
-
     let hourly: Hourly?
-    let daily: Daily?
     let timezone: String?
     let utcOffsetSeconds: Int?
 }

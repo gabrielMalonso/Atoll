@@ -72,7 +72,7 @@ let nowPlayingWithMixerContentMinimumWidth: CGFloat = nowPlayingContentMinimumWi
 ///
 /// The first two columns have a fixed width and the row takes the standard
 /// open height, so Home never asks the notch to grow either way. The widths
-/// are chosen so the third column (the next hours and the sun, or the mirror)
+/// are chosen so the third column (the next hours and the year, or the mirror)
 /// keeps ``thirdColumnMinimumWidth`` on the narrowest open notch, once the
 /// notch's own padding (``rowInset``) is taken off.
 enum HomeLayout {
@@ -81,7 +81,7 @@ enum HomeLayout {
     /// Gap on either side of a separator.
     static let columnSpacing: CGFloat = 12
     static let separatorWidth: CGFloat = 1
-    /// Room the third column (hourly forecast and the sun) gets on the
+    /// Room the third column (hourly forecast and the year) gets on the
     /// narrowest notch, and is laid out to fit.
     static let thirdColumnMinimumWidth: CGFloat = 192
     /// Widest the forecast spreads on a wider notch, or without the month.

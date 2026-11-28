@@ -30,7 +30,7 @@ final class LockScreenWeatherManager: ObservableObject {
     /// the lock screen widget and carries no weather while that widget is off;
     /// Home shows weather either way.
     @Published private(set) var homeWeather: HomeWeather?
-    /// The next hours and the sun for Home's third column, from the same
+    /// The next hours for Home's third column, from the same
     /// fetch and cache as `homeWeather`. Nil when the provider sent none.
     @Published private(set) var homeForecast: HomeForecast?
 
@@ -320,7 +320,8 @@ final class LockScreenWeatherManager: ObservableObject {
             condition: Bundle.main.localizedString(forKey: payload.description, value: payload.description, table: nil),
             locationName: locationName,
             high: temperature?.displayMaximum.map { "\($0)°" },
-            low: temperature?.displayMinimum.map { "\($0)°" }
+            low: temperature?.displayMinimum.map { "\($0)°" },
+            fetchedAt: lastFetchDate ?? Date()
         )
         if homeWeather != weather {
             homeWeather = weather
@@ -680,6 +681,9 @@ struct HomeWeather: Equatable {
     /// "28°"
     let high: String?
     let low: String?
+    /// When the provider was asked, so the forecast's "Now" can tell whether
+    /// this is still the current slot's weather.
+    let fetchedAt: Date
 }
 
 struct LockScreenWeatherSnapshot: Equatable {
@@ -796,7 +800,7 @@ struct LockScreenWeatherSnapshot: Equatable {
     /// False when only the battery/Bluetooth/calendar parts of the widget are
     /// enabled; the panel then hides the weather segments (#523).
     var showsWeather: Bool = true
-    /// The next hours and the sun times, for the Home tab only. Set on what
+    /// The next hours, for the Home tab only. Set on what
     /// the providers fetch; the lock screen's own snapshots leave it out.
     var homeForecast: HomeForecast? = nil
 }
@@ -989,7 +993,7 @@ private actor LockScreenWeatherProvider {
             sunCycle: nil,
             showsSunrise: false
         )
-        // Three-hour slots and the day's sun times from the same response.
+        // Home's three-hour slots, from the same response.
         snapshot.homeForecast = HomeForecastParser.wttr(data, usesMetric: usesMetric)
         return snapshot
     }
@@ -1007,7 +1011,7 @@ private actor LockScreenWeatherProvider {
             URLQueryItem(name: "current", value: "temperature_2m,weather_code,is_day,pressure_msl"),
             URLQueryItem(name: "daily", value: "temperature_2m_max,temperature_2m_min,sunrise,sunset"),
             // Home's next hours, in the same call. Two days reach past
-            // midnight, and to the next sunrise, whenever the fetch runs.
+            // midnight whenever the fetch runs.
             URLQueryItem(name: "hourly", value: HomeForecastParser.openMeteoHourlyFields),
             URLQueryItem(name: "forecast_days", value: "2"),
             URLQueryItem(name: "timezone", value: "auto")

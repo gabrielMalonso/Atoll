@@ -988,12 +988,13 @@ struct NotchHomeView: View {
                 }
             } else {
                 // Normal mode: the date and weather, the month, and the next
-                // hours with the sun (or the mirror, when on). The music
+                // hours over the year's progress (or the mirror, when on, with
+                // the year's progress back under the weather). The music
                 // player has its own tab (NotchNowPlayingView). The
                 // 3-day/week/month agenda, StandaloneCalendarView, is no
                 // longer drawn here.
                 HStack(alignment: .top, spacing: HomeLayout.columnSpacing) {
-                    HomeDayColumn(date: dayClock.today)
+                    HomeDayColumn(date: dayClock.today, showsYearProgress: mirrorIsVisible)
 
                     if showCalendar {
                         homeColumnSeparator
@@ -1039,10 +1040,10 @@ struct NotchHomeView: View {
         showMirror && webcamManager.cameraAvailable && vm.notchState == .open
     }
 
-    /// The next hours and the sun, or the mirror in their place while it is
-    /// on: it is as tall as the row and about as wide as the column, so
-    /// beside the forecast it would squeeze the other columns or grow the
-    /// notch.
+    /// The next hours and the year's progress, or the mirror in their place
+    /// while it is on: it is as tall as the row and about as wide as the
+    /// column, so beside the forecast it would squeeze the other columns or
+    /// grow the notch.
     @ViewBuilder
     private var thirdColumn: some View {
         if mirrorIsVisible {
@@ -1051,7 +1052,7 @@ struct NotchHomeView: View {
         } else {
             // Wider notches (or Home without the month) leave more room than
             // the forecast reads well across; the rest stays empty.
-            HomeForecastColumn()
+            HomeForecastColumn(date: dayClock.today)
                 .frame(maxWidth: HomeLayout.thirdColumnMaximumWidth)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }

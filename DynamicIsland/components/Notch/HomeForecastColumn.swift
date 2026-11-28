@@ -18,12 +18,14 @@
 
 import SwiftUI
 
-/// Home's third column: the next hours and the sun.
+/// Home's third column: the next hours, and the year's progress at its foot.
 ///
-/// Both come with the first column's weather (``LockScreenWeatherManager``'s
-/// `homeForecast`), which that column fetches. The slots and the daylight bar
-/// follow the clock from what is cached, a minute at a time.
+/// The hours come with the first column's weather (``LockScreenWeatherManager``'s
+/// `homeForecast`), which that column fetches, and follow the clock from what
+/// is cached, a minute at a time.
 struct HomeForecastColumn: View {
+    /// The day Home shows, for the year's progress.
+    let date: Date
     @ObservedObject private var weatherManager = LockScreenWeatherManager.shared
 
     /// "Now" and the four slots after it.
@@ -39,7 +41,6 @@ struct HomeForecastColumn: View {
     private func content(at now: Date) -> some View {
         let forecast = weatherManager.homeForecast
         let hours = forecast?.upcomingHours(from: now, count: slotCount) ?? []
-        let daylight = forecast?.daylight(at: now)
 
         return VStack(alignment: .leading, spacing: 0) {
             Text("Next hours")
@@ -66,9 +67,7 @@ struct HomeForecastColumn: View {
 
             Spacer(minLength: 4)
 
-            if let daylight {
-                sun(daylight, at: now)
-            }
+            HomeYearProgressView(progress: HomeYearProgress(for: date, calendar: .current))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
@@ -91,9 +90,13 @@ struct HomeForecastColumn: View {
     }
 
     private func slot(_ hour: HomeForecastHour, isNow: Bool) -> some View {
-        // "Now" is the weather the first column shows, so the two agree; the
-        // rain chance is the current slot's.
-        let current = isNow ? weatherManager.homeWeather : nil
+        // "Now" is the weather the first column shows, so the two agree, as
+        // long as it was fetched in the current slot; once the clock moves
+        // past that slot without a new fetch, the slot's forecast is fresher.
+        // The rain chance is always the slot's.
+        let current = isNow
+            ? weatherManager.homeWeather.flatMap { $0.fetchedAt >= hour.start ? $0 : nil }
+            : nil
         let symbolName = current?.symbolName ?? hour.symbolName
         let temperature = current?.temperature ?? hour.temperatureText
 
@@ -134,72 +137,4 @@ struct HomeForecastColumn: View {
             .lineLimit(1)
         }
     }
-
-    // MARK: - Sun
-
-    private func sun(_ daylight: HomeDaylight, at now: Date) -> some View {
-        let isDay = daylight.phase == .day
-        let remaining = HomeDaylight.durationText(daylight.remaining(at: now))
-
-        return VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 0) {
-                sunTime("sunrise.fill", daylight.sunrise)
-                Spacer(minLength: 6)
-                sunTime("sunset.fill", daylight.sunset)
-            }
-
-            GeometryReader { geometry in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(HomePalette.track)
-                    Capsule().fill(isDay ? HomePalette.daylight : HomePalette.night)
-                        .frame(width: geometry.size.width * daylight.fraction(at: now))
-                }
-            }
-            .frame(height: 4)
-            .padding(.top, 6)
-
-            HStack(spacing: 0) {
-                Text(isDay ? "Daylight" : "Night")
-                Spacer(minLength: 6)
-                if isDay {
-                    Text("\(remaining) remaining")
-                } else {
-                    Text("Sunrise in \(remaining)")
-                }
-            }
-            .font(.system(size: 9.5, weight: .semibold))
-            .foregroundStyle(HomePalette.secondary)
-            .monospacedDigit()
-            .lineLimit(1)
-            .padding(.top, 3)
-        }
-    }
-
-    /// "☀︎↑ 05:12" in the locale's time format, "--:--" when the sun does not
-    /// set that day.
-    private func sunTime(_ symbol: String, _ date: Date?) -> some View {
-        HStack(spacing: 4) {
-            Image(systemName: symbol)
-                .symbolRenderingMode(.multicolor)
-                .font(.system(size: 10))
-            Group {
-                if let date {
-                    Text(date, format: .dateTime.hour().minute())
-                } else {
-                    Text(verbatim: "--:--")
-                }
-            }
-            .font(.system(size: 10.5, weight: .semibold))
-            .monospacedDigit()
-            .foregroundStyle(.white)
-        }
-        .lineLimit(1)
-    }
-}
-
-extension HomePalette {
-    /// The daylight bar: the system orange on dark.
-    static let daylight = Color(red: 1, green: 159 / 255, blue: 10 / 255)
-    /// The night bar: the system indigo on dark.
-    static let night = Color(red: 94 / 255, green: 92 / 255, blue: 230 / 255)
 }

@@ -11,8 +11,8 @@
 import XCTest
 @testable import Atoll
 
-/// The Home tab's next hours and daylight: reading them out of Open-Meteo and
-/// wttr.in, and picking what is ahead of the clock from the cache.
+/// The Home tab's next hours: reading them out of Open-Meteo and wttr.in, and
+/// picking what is ahead of the clock from the cache.
 final class HomeForecastTests: XCTestCase {
     private let saoPaulo = TimeZone(identifier: "America/Sao_Paulo")!
 
@@ -61,8 +61,6 @@ final class HomeForecastTests: XCTestCase {
         XCTAssertEqual(forecast.hours.map(\.precipitationChance), [80, nil, 35])
         // A clear night is the moon; rain stays rain.
         XCTAssertEqual(forecast.hours.map(\.symbolName), ["moon.stars.fill", "cloud.rain.fill", "cloud.moon.fill"])
-        XCTAssertEqual(forecast.sunrises, [date(28, 5, 11), date(29, 5, 11)])
-        XCTAssertEqual(forecast.sunsets, [date(28, 18, 37), date(29, 18, 38)])
     }
 
     func testOpenMeteoWithoutHourlyGivesNoForecast() {
@@ -109,8 +107,6 @@ final class HomeForecastTests: XCTestCase {
             forecast.hours.map(\.symbolName),
             ["moon.stars.fill", "sun.max.fill", "cloud.rain.fill", "cloud.sun.fill"]
         )
-        XCTAssertEqual(forecast.sunrises, [date(28, 5, 11)])
-        XCTAssertEqual(forecast.sunsets, [date(28, 18, 37), date(29, 18, 38)])
     }
 
     func testWttrFollowsTheTemperatureUnit() throws {
@@ -128,7 +124,7 @@ final class HomeForecastTests: XCTestCase {
 
     private var hourlyAcrossMidnight: HomeForecast {
         let starts = [date(28, 20), date(28, 21), date(28, 22), date(28, 23), date(29, 0), date(29, 1), date(29, 2), date(29, 3)]
-        return HomeForecast(hours: starts.map(hour), slotLength: 3600, sunrises: [], sunsets: [])
+        return HomeForecast(hours: starts.map(hour), slotLength: 3600)
     }
 
     func testNextHoursStartWithTheSlotNowIsIn() {
@@ -157,83 +153,8 @@ final class HomeForecastTests: XCTestCase {
     }
 
     func testThreeHourSlotsCoverTheirWholeSpan() {
-        let forecast = HomeForecast(
-            hours: [date(28, 18), date(28, 21), date(29, 0), date(29, 3)].map(hour),
-            slotLength: 3 * 3600,
-            sunrises: [],
-            sunsets: []
-        )
+        let forecast = HomeForecast(hours: [date(28, 18), date(28, 21), date(29, 0), date(29, 3)].map(hour), slotLength: 3 * 3600)
         XCTAssertEqual(forecast.upcomingHours(from: date(28, 23, 30), count: 3).map(\.start), [date(28, 21), date(29, 0), date(29, 3)])
         XCTAssertEqual(forecast.upcomingHours(from: date(29, 6), count: 3), [])
-    }
-
-    // MARK: - Daylight
-
-    private func sun(sunrises: [Date], sunsets: [Date]) -> HomeForecast {
-        HomeForecast(hours: [], slotLength: 3600, sunrises: sunrises, sunsets: sunsets)
-    }
-
-    private var twoDaysOfSun: HomeForecast {
-        sun(sunrises: [date(28, 5, 11), date(29, 5, 11)], sunsets: [date(28, 18, 37), date(29, 18, 38)])
-    }
-
-    func testDaylightByDayCountsDownToSunset() throws {
-        let now = date(28, 14)
-        let daylight = try XCTUnwrap(twoDaysOfSun.daylight(at: now))
-        XCTAssertEqual(daylight.phase, .day)
-        XCTAssertEqual(daylight.sunrise, date(28, 5, 11))
-        XCTAssertEqual(daylight.sunset, date(28, 18, 37))
-        XCTAssertEqual(HomeDaylight.durationText(daylight.remaining(at: now)), "4h 37min")
-        XCTAssertEqual(daylight.fraction(at: now), Double(8 * 60 + 49) / Double(13 * 60 + 26), accuracy: 0.0001)
-    }
-
-    func testDaylightAtNightBeforeMidnightCountsDownToTomorrowsSunrise() throws {
-        let now = date(28, 22)
-        let daylight = try XCTUnwrap(twoDaysOfSun.daylight(at: now))
-        XCTAssertEqual(daylight.phase, .night)
-        XCTAssertEqual(daylight.start, date(28, 18, 37))
-        XCTAssertEqual(daylight.end, date(29, 5, 11))
-        // The sun row moves on to the coming day.
-        XCTAssertEqual(daylight.sunrise, date(29, 5, 11))
-        XCTAssertEqual(daylight.sunset, date(29, 18, 38))
-        XCTAssertEqual(HomeDaylight.durationText(daylight.remaining(at: now)), "7h 11min")
-    }
-
-    func testDaylightBeforeDawnUsesLastNightsSunsetFromTheCache() throws {
-        // Fetched yesterday evening: last night's sunset is in the cache.
-        let forecast = sun(sunrises: [date(27, 5, 12), date(28, 5, 11)], sunsets: [date(27, 18, 36), date(28, 18, 37)])
-        let now = date(28, 2)
-        let daylight = try XCTUnwrap(forecast.daylight(at: now))
-        XCTAssertEqual(daylight.phase, .night)
-        XCTAssertEqual(daylight.start, date(27, 18, 36))
-        XCTAssertEqual(daylight.end, date(28, 5, 11))
-        XCTAssertEqual(daylight.sunset, date(28, 18, 37))
-        XCTAssertEqual(HomeDaylight.durationText(daylight.remaining(at: now)), "3h 11min")
-    }
-
-    func testDaylightBeforeDawnEstimatesLastNightsSunsetFromTodays() throws {
-        // Fetched after midnight: the cache starts with today.
-        let now = date(28, 2)
-        let daylight = try XCTUnwrap(twoDaysOfSun.daylight(at: now))
-        XCTAssertEqual(daylight.phase, .night)
-        XCTAssertEqual(daylight.start, date(27, 18, 37))
-        XCTAssertEqual(daylight.end, date(28, 5, 11))
-        XCTAssertEqual(daylight.sunrise, date(28, 5, 11))
-        XCTAssertEqual(daylight.sunset, date(28, 18, 37))
-        XCTAssertGreaterThan(daylight.fraction(at: now), 0.6)
-        XCTAssertLessThan(daylight.fraction(at: now), 0.8)
-    }
-
-    func testNoDaylightPastTheLastSunriseInTheCache() {
-        XCTAssertNil(twoDaysOfSun.daylight(at: date(29, 20)))
-        XCTAssertNil(sun(sunrises: [], sunsets: []).daylight(at: date(28, 12)))
-    }
-
-    func testDurationText() {
-        XCTAssertEqual(HomeDaylight.durationText(0), "0min")
-        XCTAssertEqual(HomeDaylight.durationText(59), "1min")
-        XCTAssertEqual(HomeDaylight.durationText(35 * 60), "35min")
-        XCTAssertEqual(HomeDaylight.durationText(3600), "1h 00min")
-        XCTAssertEqual(HomeDaylight.durationText(4 * 3600 + 7 * 60 + 30), "4h 08min")
     }
 }

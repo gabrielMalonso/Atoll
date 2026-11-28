@@ -73,15 +73,17 @@ let nowPlayingWithMixerContentMinimumWidth: CGFloat = nowPlayingContentMinimumWi
 /// The first two columns have a fixed width and the row takes the standard
 /// open height, so Home never asks the notch to grow either way. The widths
 /// are chosen so the third column (the next hours and the sun, or the mirror)
-/// keeps ``thirdColumnMinimumWidth`` on the narrowest open notch.
+/// keeps ``thirdColumnMinimumWidth`` on the narrowest open notch, once the
+/// notch's own padding (``rowInset``) is taken off.
 enum HomeLayout {
     static let dayColumnWidth: CGFloat = 160
     static let monthColumnWidth: CGFloat = 160
     /// Gap on either side of a separator.
     static let columnSpacing: CGFloat = 12
     static let separatorWidth: CGFloat = 1
-    /// Room the third column (hourly forecast and the sun) needs.
-    static let thirdColumnMinimumWidth: CGFloat = 230
+    /// Room the third column (hourly forecast and the sun) gets on the
+    /// narrowest notch, and is laid out to fit.
+    static let thirdColumnMinimumWidth: CGFloat = 192
     /// Widest the forecast spreads on a wider notch, or without the month.
     static let thirdColumnMaximumWidth: CGFloat = 280
 
@@ -90,12 +92,21 @@ enum HomeLayout {
     static var leadingColumnsWidth: CGFloat {
         dayColumnWidth + monthColumnWidth + (columnSpacing * 2 + separatorWidth) * 2
     }
+
+    /// Padding on each side of Home's row inside the open notch: the notch's
+    /// corner inset (`ContentView.notchHorizontalPadding`, the wider of its
+    /// two corner styles), the 12pt content padding, and Home's own 8pt.
+    /// `SideLyricsLayout.combinedInset` (40 in all) undercounts it: on a
+    /// 640pt notch the row is 562-572pt wide, not 600.
+    static var rowInset: CGFloat {
+        max(cornerRadiusInsets.opened.top, cornerRadiusInsets.opened.bottom) - 5 + 12 + 8
+    }
 }
 
 /// Width Home needs for all three columns, with the insets around the row.
 let homeContentMinimumWidth: CGFloat = HomeLayout.leadingColumnsWidth
     + HomeLayout.thirdColumnMinimumWidth
-    + SideLyricsLayout.combinedInset
+    + HomeLayout.rowInset * 2
 
 var openNotchSize: CGSize {
     let storedWidth = Defaults[.openNotchWidth]

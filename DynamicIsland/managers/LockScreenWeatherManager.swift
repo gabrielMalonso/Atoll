@@ -43,6 +43,9 @@ final class LockScreenWeatherManager: ObservableObject {
     /// even while the lock screen widget, which refetches on its own, is off.
     private var homeWeatherRequested = false
     private var isFetchingHomeWeather = false
+    /// Bumped when a unit, provider or location change makes weather already
+    /// on its way wrong, so that fetch is dropped instead of cached.
+    private var weatherSettingsGeneration = 0
     private var geocodedLocality: (location: CLLocation, name: String)?
 
     private init() {
@@ -232,6 +235,7 @@ final class LockScreenWeatherManager: ObservableObject {
     /// Fetches weather for the current location, keeps it as the latest
     /// payload for both the lock screen and Home, and refreshes Home's copy.
     private func fetchAndStoreWeather() async throws -> LockScreenWeatherSnapshot {
+        let generation = weatherSettingsGeneration
         let location = await weatherLocation()
         let provider = Defaults[.lockScreenWeatherProviderSource]
         NSLog(
@@ -240,6 +244,8 @@ final class LockScreenWeatherManager: ObservableObject {
             location != nil ? "available" : "missing"
         )
         let payload = try await fetchWeatherPayload(location: location)
+        // Asked for under settings that have changed since: keep nothing.
+        guard generation == weatherSettingsGeneration else { throw CancellationError() }
         latestWeatherPayload = payload
         latestWeatherLocation = location
         lastFetchDate = Date()
@@ -270,12 +276,18 @@ final class LockScreenWeatherManager: ObservableObject {
         isFetchingHomeWeather = true
         defer { isFetchingHomeWeather = false }
         prepareLocationAccess()
-        do {
-            _ = try await fetchAndStoreWeather()
-        } catch {
-            // Home keeps what it had, or its quiet empty state.
-            NSLog("LockScreenWeatherManager: Home weather fetch failed - \(error.localizedDescription)")
-        }
+        var generation: Int
+        repeat {
+            // A settings change during the fetch drops its result; fetch again
+            // under the new settings rather than leave Home empty.
+            generation = weatherSettingsGeneration
+            do {
+                _ = try await fetchAndStoreWeather()
+            } catch {
+                // Home keeps what it had, or its quiet empty state.
+                NSLog("LockScreenWeatherManager: Home weather fetch failed - \(error.localizedDescription)")
+            }
+        } while generation != weatherSettingsGeneration
     }
 
     /// A unit, provider or location change made the cached weather wrong
@@ -285,6 +297,7 @@ final class LockScreenWeatherManager: ObservableObject {
     @MainActor
     private func refreshAfterWeatherSettingChange() async {
         // Made under the old setting: in the old unit, or for the old place.
+        weatherSettingsGeneration &+= 1
         homeWeather = nil
         _ = await refresh(force: true)
         guard homeWeatherRequested, !Defaults[.enableLockScreenWeatherWidget] else { return }
